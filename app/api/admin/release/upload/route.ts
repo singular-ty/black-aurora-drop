@@ -15,11 +15,15 @@ const MAX_BYTES = 2 * 1024 * 1024 * 1024
 export async function POST(req: NextRequest) {
   const deny = requireBearer(req, "DROP_UPLOAD_TOKEN")
   if (deny) return deny
-  const body = (await req.json()) as HandleUploadPresignedBody
+  const body = (await req.json().catch(() => ({}))) as HandleUploadPresignedBody
+  // Only presigned-PUT issuance is served here. Upload-completed callbacks are never configured,
+  // so they are refused outright (the SDK's webhook key is therefore never consulted).
+  if (body?.type !== "blob.generate-presigned-url") return json({ ok: false, error: "only blob.generate-presigned-url is accepted" }, 400)
   try {
     const result = await handleUploadPresigned({
       body,
       request: req,
+      webhookPublicKey: "unused:no-upload-completed-callbacks",
       getSignedToken: async (pathname) => {
         const parts = pathname.split("/")
         if (parts.length !== 3 || parts[0] !== "releases" || !RELEASE_ID_RE.test(parts[1]!) || !FILE_NAME_RE.test(parts[2]!) || parts[2] === "manifest.json") {
