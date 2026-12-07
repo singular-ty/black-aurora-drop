@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server"
 import { clientIp, clientUa, json, readJson, sleep } from "@/lib/http"
 import { redeem } from "@/lib/invites"
+import { WriteConflictError } from "@/lib/store"
 import { publicManifest } from "@/lib/releases"
 
 export const dynamic = "force-dynamic"
@@ -12,7 +13,13 @@ export async function POST(req: NextRequest) {
   const body = await readJson<{ code: string; id: string }>(req)
   const ip = clientIp(req)
   const ua = clientUa(req)
-  const r = await redeem({ code: String(body.code || ""), id: body.id ? String(body.id) : undefined, ip, ua })
+  let r: Awaited<ReturnType<typeof redeem>>
+  try {
+    r = await redeem({ code: String(body.code || ""), id: body.id ? String(body.id) : undefined, ip, ua })
+  } catch (e) {
+    if (e instanceof WriteConflictError) return json({ ok: false, reason: "busy", message: "CHANNEL BUSY // RETRY IN A FEW SECONDS" }, 503)
+    throw e
+  }
   if (!r.ok) {
     console.log(JSON.stringify({ evt: "redeem_denied", reason: r.reason, ip, ua }))
     // Flatten timing so a wrong code and a used code look the same from outside.

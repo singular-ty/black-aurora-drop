@@ -168,7 +168,7 @@ export async function redeem(input: { code: string; id?: string; ip: string; ua:
           pushAudit(inv, { action: "locked", detail: `${inv.failedAttempts} failed attempts` })
         }
         return { next: inv, result: null }
-      }).catch(() => undefined)
+      }, { bestEffort: () => true }).catch(() => undefined)
       return { ok: false, reason: "invalid" }
     }
   }
@@ -194,7 +194,7 @@ export async function redeem(input: { code: string; id?: string; ip: string; ua:
     inv.grants.push(g)
     pushAudit(inv, { action: "redeemed", ip: input.ip, ua: input.ua, detail: `release=${release.releaseId}` })
     return { next: inv, result: { ok: true, grant: secret, grantExpiresAt: g.expiresAt, label: inv.label, release } }
-  })
+  }, { bestEffort: (res) => !res.ok })
   if (!r.found) return { ok: false, reason: "invalid" }
   return r.result
 }
@@ -234,7 +234,7 @@ export async function useGrant(grant: string, opts: { consume?: string; ip: stri
     g.downloads += 1
     pushAudit(inv, { action: "download", ip: opts.ip, ua: opts.ua, detail: opts.consume })
     return { next: inv, result }
-  })
+  }, { bestEffort: (res) => !res.ok })
   if (!r.found) return { ok: false, reason: "invalid" }
   return r.result
 }
